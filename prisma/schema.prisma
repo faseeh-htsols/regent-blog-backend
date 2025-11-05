@@ -1,0 +1,95 @@
+// prisma/schema.prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+/**
+ * ========================= Enums =========================
+ */
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+}
+
+/**
+ * ========================= Core Models =========================
+ */
+model Users {
+  id                 Int       @id @default(autoincrement())
+  name               String    @db.VarChar(255)
+  email              String    @unique @db.VarChar(255)
+  username           String    @unique @db.VarChar(255)
+  password           String    @db.VarChar(300)
+  role               Role
+  is_active          Boolean   @default(true)
+  reset_token        String?   @db.VarChar(500)
+  reset_token_expiry DateTime?
+  created_at         DateTime? @default(now()) @db.Timestamp(0)
+  updated_at         DateTime? @updatedAt @db.Timestamp(0)
+
+  @@map("users")
+}
+
+model Author {
+  id         Int      @id @default(autoincrement())
+  name       String
+  pictureUrl String
+  bio        String   @db.VarChar(500)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  blogs Blog[]
+
+  @@map("author")
+}
+
+model Blog {
+  id                Int       @id @default(autoincrement())
+  title             String
+  pictureUrl        String
+  slug              String    @unique
+  authorId          Int
+  publishedDate     DateTime?
+  scheduledDate     DateTime?
+  isPublished       Boolean   @default(false)
+  shouldAutoPublish Boolean   @default(true)
+  contentJson       Json      @db.Json
+  contentHtml       String?   @db.MediumText
+  wordCount         Int?      @default(0)
+  readingTimeMin    Int?      @default(0)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  author Author   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  seo    BlogSEO?
+
+  @@index([authorId])
+  @@index([isPublished, publishedDate])
+  @@index([scheduledDate])
+  @@fulltext([title, contentHtml])
+  @@map("blog")
+}
+
+/**
+ * ========================= SEO (per-blog) =========================
+ */
+model BlogSEO {
+  id             Int      @id @default(autoincrement())
+  blogId         Int      @unique
+  seoTitle       String?  @db.VarChar(255)
+  seoDescription String?  @db.VarChar(500)
+  seoImageAlt    String?  @db.VarChar(255)
+  schemaJson     Json?    @db.Json
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  blog Blog @relation(fields: [blogId], references: [id], onDelete: Cascade)
+
+  @@index([blogId], map: "blogseo_blogId_idx")
+  @@map("blog_seo")
+}
